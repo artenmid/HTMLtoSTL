@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>exocad HTML → STL</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f1117);
+      --text: var(--tg-theme-text-color, #f6f7fb);
+      --hint: var(--tg-theme-hint-color, #9aa3b2);
+      --card: var(--tg-theme-secondary-bg-color, #181b24);
+      --button: var(--tg-theme-button-color, #6d5dfc);
+      --button-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(255,255,255,.12);
+      --ok: #44d48a;
+      --bad: #ff6b6b;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 10% 0%, rgba(109, 93, 252, .35), transparent 38%), radial-gradient(circle at 90% 20%, rgba(55, 184, 255, .2), transparent 40%), var(--bg);
+      color: var(--text);
+      padding: calc(18px + var(--tg-safe-area-inset-top, 0px)) 16px calc(24px + var(--tg-safe-area-inset-bottom, 0px));
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, var(--button), #9ed7ff); color: white; font-weight: 900; box-shadow: 0 12px 30px rgba(0,0,0,.22); }
+    .brand-title { font-weight: 800; letter-spacing: -.02em; }
+    .brand-sub { color: var(--hint); font-size: 13px; margin-top: 2px; }
+    .pill { font-size: 12px; color: var(--hint); border: 1px solid var(--border); border-radius: 999px; padding: 7px 10px; background: rgba(255,255,255,.04); }
+    .hero { border: 1px solid var(--border); border-radius: 28px; background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.035)); box-shadow: 0 24px 90px rgba(0,0,0,.28); padding: 24px; overflow: hidden; position: relative; }
+    .hero:after { content: ""; position: absolute; inset: auto -80px -120px auto; width: 250px; height: 250px; border-radius: 50%; background: rgba(109, 93, 252, .18); filter: blur(10px); pointer-events: none; }
+    h1 { margin: 0 0 10px; font-size: clamp(32px, 10vw, 62px); line-height: .94; letter-spacing: -.06em; }
+    p { margin: 0; color: var(--hint); line-height: 1.55; }
+    .upload { margin-top: 22px; border: 1px dashed rgba(255,255,255,.28); border-radius: 24px; background: rgba(255,255,255,.055); padding: 18px; position: relative; z-index: 1; }
+    .file-row { display: grid; gap: 12px; }
+    input[type=file] { width: 100%; padding: 14px; border-radius: 16px; background: rgba(0,0,0,.18); border: 1px solid var(--border); color: var(--text); }
+    .btn { width: 100%; border: 0; border-radius: 18px; padding: 16px 18px; font-weight: 900; font-size: 16px; background: var(--button); color: var(--button-text); box-shadow: 0 16px 34px rgba(0,0,0,.22); cursor: pointer; }
+    .btn:disabled { opacity: .55; cursor: wait; }
+    .status { min-height: 24px; margin-top: 14px; color: var(--hint); font-size: 14px; white-space: pre-line; }
+    .status.ok { color: var(--ok); }
+    .status.bad { color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .stat { border: 1px solid var(--border); border-radius: 18px; background: rgba(255,255,255,.045); padding: 12px; }
+    .stat b { display: block; font-size: 18px; }
+    .stat span { color: var(--hint); font-size: 12px; }
+    .steps { margin-top: 14px; display: grid; gap: 10px; }
+    .step { display: flex; gap: 10px; align-items: flex-start; color: var(--hint); font-size: 14px; }
+    .num { flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 9px; background: rgba(255,255,255,.08); color: var(--text); font-weight: 800; }
+    .foot { margin-top: 16px; color: var(--hint); font-size: 12px; text-align: center; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .hero { padding: 20px; border-radius: 24px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <div class="logo">STL</div>
+        <div>
+          <div class="brand-title">Exocad Converter</div>
+          <div class="brand-sub">Mini App без сервера</div>
+        </div>
+      </div>
+      <div class="pill" id="tgState">Telegram</div>
+    </div>
+
+    <section class="hero">
+      <h1>HTML из exocad → STL архив</h1>
+      <p>Файл обрабатывается прямо в браузере/Telegram. HTML не отправляется на сервер — приложение извлекает встроенные mesh-объекты и скачивает ZIP с STL.</p>
+
+      <form id="form" class="upload">
+        <div class="file-row">
+          <input id="file" name="html" type="file" accept=".html,.htm" required />
+          <button id="button" class="btn" type="submit">Сгенерировать STL ZIP</button>
+        </div>
+        <div id="status" class="status">Файл не выбран</div>
+      </form>
+
+      <div class="grid">
+        <div class="stat"><b>0₽</b><span>без платного сервера</span></div>
+        <div class="stat"><b>Local</b><span>конвертация в браузере</span></div>
+        <div class="stat"><b>ZIP</b><span>получить STL</span></div>
+      </div>
+
+      <div class="steps">
+        <div class="step"><div class="num">1</div><div>Экспортируйте HTML из exocad webview.</div></div>
+        <div class="step"><div class="num">2</div><div>Откройте Mini App и выберите HTML-файл.</div></div>
+        <div class="step"><div class="num">3</div><div>Скачайте архив с файлами <b>part_001.stl</b>, <b>part_002.stl</b> и так далее.</div></div>
+      </div>
+    </section>
+
+    <div class="foot">MVP не обходит пароли и работает с HTML, где DentalWebGL.m_Data встроен в файл.</div>
+  </div>
+
+  <script src="ctm.js"></script>
+  <script src="zip.js"></script>
+  <script src="converter.js"></script>
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const statusEl = document.getElementById('status');
+    const stateEl = document.getElementById('tgState');
+    const form = document.getElementById('form');
+    const fileInput = document.getElementById('file');
+    const button = document.getElementById('button');
+
+    if (tg) {
+      tg.ready(); tg.expand();
+      stateEl.textContent = tg.platform ? `Telegram · ${tg.platform}` : 'Telegram Mini App';
+    } else stateEl.textContent = 'Browser';
+
+    function setStatus(text, type) {
+      statusEl.textContent = text;
+      statusEl.className = `status ${type || ''}`;
+      if (tg && tg.HapticFeedback && type === 'ok') tg.HapticFeedback.notificationOccurred('success');
+      if (tg && tg.HapticFeedback && type === 'bad') tg.HapticFeedback.notificationOccurred('error');
+    }
+    function safeName(fileName) { return fileName.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9а-яА-ЯёЁ._ -]+/g, '_') + '_stl.zip'; }
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      setStatus(file ? `Выбран файл: ${file.name}` : 'Файл не выбран');
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) return setStatus('Сначала выберите HTML-файл', 'bad');
+
+      button.disabled = true;
+      setStatus('Конвертирую локально. Для больших кейсов подождите 10–30 секунд...');
+      await new Promise((r) => setTimeout(r, 50));
+
+      try {
+        const result = await window.ExocadConverter.convertHtmlFileToZip(file);
+        const blob = new Blob([result.zip], { type: 'application/zip' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = safeName(file.name);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus(`Готово. Найдено объектов: ${result.meshCount}. ZIP скачан.`, 'ok');
+      } catch (error) {
+        setStatus(`Ошибка: ${error.message}`, 'bad');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
